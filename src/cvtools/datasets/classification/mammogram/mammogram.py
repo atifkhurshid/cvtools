@@ -4,10 +4,11 @@ Dataloader for RSNA Screening Mammography dataset.
 
 # Author: Atif Khurshid
 # Created: 2026-10-15
-# Modified: None
-# Version: 1.0
+# Modified: 2026-12-01
+# Version: 1.1
 # Changelog:
 #     - 2026-10-15: Initial version.
+#     - 2026-12-01: Updated dataset subpaths.
 
 import os
 from typing import Optional, Union
@@ -102,7 +103,7 @@ class MammogramDataset(_ClassificationBaseImage):
         )
         self.root_dir = root_dir
         if same_direction:
-            self.images_path = os.path.join(root_dir, "images_roi_flipped")
+            self.images_path = os.path.join(root_dir, "images_flipped")
         else:
             self.images_path = os.path.join(root_dir, "images")
 
@@ -202,7 +203,7 @@ class MammogramDataset(_ClassificationBaseImage):
         """
         image_path = os.path.join(
             self.images_path,
-            str(self.data.loc[index, 'patient_id']) + "_" +
+            str(self.data.loc[index, 'patient_id']),
             str(self.data.loc[index, 'image_id']) + ".png",
         )
         label = self.labels[index]
