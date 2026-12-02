@@ -4,8 +4,8 @@ Utility functions for PyTorch models.
 
 # Author: Atif Khurshid
 # Created: 2025-06-22
-# Modified: 2026-10-09
-# Version: 2.9
+# Modified: 2026-12-01
+# Version: 2.10
 # Changelog:
 #     - 2025-08-01: Added type hints and documentation.
 #     - 2025-08-01: Updated training loop to include epochs.
@@ -30,6 +30,7 @@ Utility functions for PyTorch models.
 #     - 2026-09-30: Added fractional epochs to wandb logging.
 #     - 2026-09-30: Added re-logging of best training cruves after early stopping.
 #     - 2026-10-09: Added starting epochs to training function for resuming training.
+#     - 2026-12-01: Allowed saving of final model checkpoint after training.
 
 from pathlib import Path
 from typing import Callable, Union, Optional
@@ -464,7 +465,12 @@ def train_classification_model(
         early_stopper.restore(model)
 
     model.eval()
-    
+
+    if checkpoint_dir is not None:
+        if verbose:
+            print(f"Saving final model checkpoint...")
+        torch.save(model.state_dict(), checkpoint_dir / f"model_final.pth")
+
 
 def run_trials(
         n_trials: int,

@@ -4,8 +4,8 @@ Script for running experiments.
 
 # Author: Atif Khurshid
 # Created: 2026-05-17
-# Modified: 2026-10-28
-# Version: 1.4
+# Modified: 2026-12-01
+# Version: 1.5
 # Changelog:
 #     - 2026-05-17: Initial version.
 #     - 2026-05-19: Added print statements.
@@ -13,6 +13,7 @@ Script for running experiments.
 #     - 2026-05-20: Added support for wandb groups.
 #     - 2026-05-26: Added error handling.
 #     - 2026-10-28: Updated to use new dataset and model config classes.
+#     - 2026-12-01: Added support for per-trial checkpointing.
 
 from typing import Optional
 from datetime import datetime
@@ -256,10 +257,19 @@ def run_experiment_with_trials(
             name + "-" + datetime.now().strftime("%Y%m%d%H%M"), # Else group by experiment name
         )
 
+    if model_config.checkpoint_dir is not None:
+        original_checkpoint_dir = model_config.checkpoint_dir
+    else:
+        original_checkpoint_dir = None
+
     trial_summaries = []
     for trial in range(trials):
         trial_name = f"{name}-trial{trial+1}"
         print(f"Running trial {trial+1}/{trials}...\n")
+
+        if original_checkpoint_dir is not None:
+            model_config.checkpoint_dir = os.path.join(original_checkpoint_dir, f"trial{trial+1}")
+            os.makedirs(model_config.checkpoint_dir, exist_ok=True)
 
         summary = run_experiment(
             name = trial_name,
@@ -271,6 +281,9 @@ def run_experiment_with_trials(
         )
 
         trial_summaries.append(summary)
+
+    if original_checkpoint_dir is not None:
+        model_config.checkpoint_dir = original_checkpoint_dir
     
     df = pd.DataFrame(trial_summaries)
     df = df.rename_axis("Trial")
