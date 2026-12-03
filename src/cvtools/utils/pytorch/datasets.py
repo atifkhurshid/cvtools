@@ -102,7 +102,7 @@ def dataset_train_test_split(
             selector_fn = _greedy_per_class_selection
 
         train_indices, test_indices = selector_fn(
-            labels, train_samples_per_class, rng
+            np.array(labels), train_samples_per_class, rng
         )
 
     elif multilabel and stratify:
