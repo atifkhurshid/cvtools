@@ -13,7 +13,7 @@ Metrics for evaluating classification models.
 #     - 2026-05-05: Added multilabel metrics.
 #     - 2026-05-13: Implemented interpolation of all ROC cruves for reduced number of points.
 
-from typing import Optional
+from typing import Optional, Union
 
 import torch
 import numpy as np
@@ -22,7 +22,7 @@ from sklearn.metrics import roc_curve, roc_auc_score, auc, accuracy_score
 
 
 def compute_roc(
-        labels: list,
+        labels: Union[list, np.ndarray],
         outputs: np.ndarray,
         mode: str = "binary",
         classes: Optional[list] = None,

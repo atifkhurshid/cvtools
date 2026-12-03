@@ -102,9 +102,9 @@ def evaluate_classification(
         ))
 
     if confusion:
-        confusion = confusion_matrix(y_true, y_pred)
+        confusion_mat = confusion_matrix(y_true, y_pred)
         display_confusion_matrix(
-            confusion,
+            confusion_mat,
             class_names,
             figsize = figsize,
             save_path = save_path + "_confusion" if save_path is not None else None,
@@ -112,7 +112,7 @@ def evaluate_classification(
             save_format = save_format,
         )
 
-    if roc:
+    if roc and outputs is not None:
         fpr, tpr, _, auc_scores = compute_roc(
             y_true,
             outputs,
