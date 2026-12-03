@@ -4,14 +4,14 @@ PyTorch Classification Dataset Configuration Class.
 
 # Author: Atif Khurshid
 # Created: 2026-05-08
-# Modified: 2026-10-22
-# Version: 1.3
+# Modified: 2026-12-03
+# Version: 1.4
 # Changelog:
 #     - 2026-05-08: Initial version.
 #     - 2026-05-15: Refactored according to updated base class.
 #     - 2026-05-15: Removed datasets from configuration.
 #     - 2026-05-19: Allowed for optional validation and test datasets.
-#     - 2026-10-22:
+#     - 2026-12-03: Added support for subsampling trainsets to a specified number of samples per class.
 
 from typing import Optional, Union
 
@@ -77,6 +77,8 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         val_size: float
             The proportion of the dataset to include in the validation split (between 0.0 and 1.0).
             This is used only if `valset_kwargs` is empty, meaning no explicit validation dataset is provided.
+        train_samples_per_class: Optional[int]
+            The number of samples per class to use for training. If None, all available samples are used.
         random_state: int
             Random seed for reproducibility when splitting datasets.
         batch_size: int
@@ -133,9 +135,10 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         self.min_side_length: int = 256
         self.augmentations: bool = False
 
+        self.random_state: int = 42
         self.test_size: float = 0.2
         self.val_size: float = 0.1
-        self.random_state: int = 42
+        self.train_samples_per_class: Optional[int] = None
 
         self.batch_size: int = 64
         self.num_workers: int = 4
@@ -237,8 +240,13 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
                 random_state = self.random_state,
                 multilabel = self.class_mode == "multilabel",
             )
+            train_labels = np.array(train_labels)[dataset_train.indices]
         else:
             dataset_val = None
+
+        dataset_train = self._subsample_dataset(
+            dataset_train, train_labels, self.train_samples_per_class
+        )
 
         image_transforms_train = build_transforms(self.image_transform_specs_train)
         image_transforms_test = build_transforms(self.image_transform_specs_test)
@@ -474,3 +482,38 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         )
 
         return dataloader
+
+
+    def _subsample_dataset(
+            self,
+            dataset: Dataset,
+            labels: Union[list, np.ndarray],
+            samples_per_class: Optional[int]
+        ) -> Dataset:
+        """
+        Subsample the dataset to a specified number of samples per class.
+
+        Parameters
+        ----------
+        dataset: Dataset
+            The dataset to subsample.
+        labels: Union[list, np.ndarray]
+            The labels corresponding to the dataset samples.
+        samples_per_class: Optional[int]
+            The number of samples per class to retain. If None, no subsampling is performed.
+
+        Returns
+        -------
+        subsampled_dataset: Dataset
+            The subsampled dataset.
+        """
+        if samples_per_class is not None:
+            dataset, _ = dataset_train_test_split(
+                dataset,
+                labels,
+                train_samples_per_class = samples_per_class,
+                random_state = self.random_state,
+                multilabel = self.class_mode == "multilabel",
+            )
+
+        return dataset
