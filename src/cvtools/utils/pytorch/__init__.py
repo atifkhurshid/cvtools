@@ -1,5 +1,6 @@
 from .image_tensors import concat_channels_interleaved
 from .image_tensors import concat_channels_interleaved_nway
+from .image_tensors import unpad_image_tensor
 from .datasets import dataset_train_test_split
 from .datasets import InfiniteDataLoader
 from .classification import topk_predictions
