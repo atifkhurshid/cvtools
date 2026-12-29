@@ -29,14 +29,37 @@ from .transforms import TransformSpec, build_transforms
 
 class PyTorchClassificationDatasetConfig(ConfigBase):
 
+    """
+    This class provides a single-call interface to load datasets and create dataloaders
+    for PyTorch classification tasks.
+
+    Simply set the dataset class, dataset kwargs, and other configuration parameters,
+    and call `load_data()` to get the train, validation, and test dataloaders.
+
+    Attributes
+    ----------
+    classes: list
+        The list of class labels in the dataset.
+    n_classes: int
+        The number of classes in the dataset.
+    class_weights: torch.Tensor
+        The computed class weights for handling imbalanced datasets.
+    train_batches: int
+        The number of batches in the training dataloader.
+    val_batches: int
+        The number of batches in the validation dataloader.
+    test_batches: int
+        The number of batches in the test dataloader.
+    train_samples: int
+        The number of samples in the training dataset.
+    val_samples: int
+        The number of samples in the validation dataset.
+    test_samples: int
+        The number of samples in the test dataset.
+    """
+
     def __init__(self, **kwargs):
         """
-        This class provides a single-call interface to load datasets and create dataloaders
-        for PyTorch classification tasks.
-
-        Simply set the dataset class, dataset kwargs, and other configuration parameters,
-        and call `load_data()` to get the train, validation, and test dataloaders.
-
         Parameters
         ----------
         dataset_name: str
@@ -89,33 +112,14 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
             Whether to pin memory in the dataloaders.
         persistent_workers: bool
             Whether to keep data loader workers alive between epochs.
+        shuffle_train_dataloader: bool
+            Whether to shuffle the training dataloader.
         image_transform_specs_train: list[TransformSpec]
             A list of TransformSpec objects defining the image transformations to apply during training.
         image_transform_specs_test: list[TransformSpec]
             A list of TransformSpec objects defining the image transformations to apply during testing/validation.
         target_transform_specs: list[TransformSpec]
             A list of TransformSpec objects defining the target transformations to apply.
-
-        Attributes
-        ----------
-        classes: list
-            The list of class labels in the dataset.
-        n_classes: int
-            The number of classes in the dataset.
-        class_weights: torch.Tensor
-            The computed class weights for handling imbalanced datasets.
-        train_batches: int
-            The number of batches in the training dataloader.
-        val_batches: int
-            The number of batches in the validation dataloader.
-        test_batches: int
-            The number of batches in the test dataloader.
-        train_samples: int
-            The number of samples in the training dataset.
-        val_samples: int
-            The number of samples in the validation dataset.
-        test_samples: int
-            The number of samples in the test dataset.
         """
         super().__init__()
 
@@ -144,6 +148,7 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         self.num_workers: int = 4
         self.pin_memory: bool = True
         self.persistent_workers: bool = False
+        self.shuffle_train_dataloader: bool = True
 
         self.image_transform_specs_train: list[TransformSpec] = []
         self.image_transform_specs_test: list[TransformSpec] = []
@@ -474,7 +479,7 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
 
         dataloader = DataLoader(
             dataset,
-            shuffle = train,
+            shuffle = train and self.shuffle_train_dataloader,
             batch_size = self.batch_size,
             num_workers = self.num_workers,
             pin_memory = self.pin_memory,
