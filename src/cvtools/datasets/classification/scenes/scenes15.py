@@ -5,25 +5,28 @@ Link: https://ieeexplore.ieee.org/document/1641019
 
 # Author: Atif Khurshid
 # Created: 2022-09-05
-# Modified: 2026-03-27
-# Version: 1.3
+# Modified: 2026-12-30
+# Version: 1.4
 # Changelog:
 #     - 2026:02-10: Used custom imread function.
 #     - 2026-03-03: Refactored code to use new image processing functions.
 #     - 2026-03-26: Refactored code to match updated base class.
 #     - 2026-03-27: Refactored code to match updated base class.
+#     - 2026-12-30: Added support for HDF5 data.
 
 from pathlib import Path
 from typing import Optional, Union
 
-from .._base import _ClassificationBaseImage
+from .._base import _ClassificationBaseImageHDF5
 
 
-class Scenes15Dataset(_ClassificationBaseImage):
+class Scenes15Dataset(_ClassificationBaseImageHDF5):
 
     def __init__(
             self,
             root_dir: str,
+            hdf5_mode: Optional[str] = None,
+            hdf5_path: Optional[str] = "images.hdf5",
             image_mode: str = 'RGB',
             image_scale: Optional[float] = None,
             image_size: Optional[Union[int, tuple[int, int]]] = None,
@@ -41,6 +44,11 @@ class Scenes15Dataset(_ClassificationBaseImage):
         ---------- 
         root_dir : str
             Path to the root directory containing class subdirectories.
+        hdf5_mode : str, optional
+            If "stream", load images from an HDF5 file on-the-fly.
+            If "preload", preload all images from the HDF5 file into memory. Default is None (load from files).
+        hdf5_path : str, optional
+            Path to the HDF5 file within the root directory. Default is "images.hdf5".
         image_mode : str, optional
             Color mode for loading images (e.g., 'RGB', 'L'). Default is 'RGB'.
         image_scale : float, optional
@@ -72,6 +80,8 @@ class Scenes15Dataset(_ClassificationBaseImage):
         """
         super().__init__(
             root_dir=root_dir,
+            hdf5_mode=hdf5_mode,
+            hdf5_path=hdf5_path,
             image_mode=image_mode,
             image_scale=image_scale,
             image_size=image_size,
@@ -79,18 +89,21 @@ class Scenes15Dataset(_ClassificationBaseImage):
             interpolation=interpolation
         )
 
-        self.root_dir = Path(self.root_dir)
+        self.images_dir = Path(self.root_dir) / "images"
 
-        self.classes = [x.name for x in self.root_dir.iterdir() if not x.is_file()]
+        self.classes = [x.name for x in self.images_dir.iterdir() if not x.is_file()]
 
         self.labels = []
         self.filenames = []
         for c in self.classes:
-            directory = self.root_dir / c
+            directory = self.images_dir / c
             filenames = [x.name for x in directory.iterdir() if x.suffix == '.jpg']
             labels = [c] * len(filenames)
             self.filenames.extend(filenames)
             self.labels.extend(labels)
+
+        if hdf5_mode:
+            self.images_dir = ""
 
         self._initialize()
 
@@ -111,6 +124,6 @@ class Scenes15Dataset(_ClassificationBaseImage):
 
         """
         label = self.labels[index]
-        image_path = str(self.root_dir / label / self.filenames[index])
+        image_path = str(self.images_dir / label / self.filenames[index])
 
         return image_path, label

@@ -5,23 +5,26 @@ Link: https://people.csail.mit.edu/torralba/code/spatialenvelope/
 
 # Author: Atif Khurshid
 # Created: 2025-09-03
-# Modified: 2026-03-27
-# Version: 1.2
+# Modified: 2026-12-30
+# Version: 1.3
 # Changelog:
 #     - 2026-03-03: Refactored code to use new image processing functions.
 #     - 2026-03-26: Refactored code to match updated base class.
 #     - 2026-03-27: Refactored code to match updated base class.
+#     - 2026-12-30: Added support for HDF5 data.
 
 import os
 from typing import Optional, Union
 
-from .._base import _ClassificationBaseImage
+from .._base import _ClassificationBaseImageHDF5
 
 
-class Scenes8Dataset(_ClassificationBaseImage):
+class Scenes8Dataset(_ClassificationBaseImageHDF5):
     def __init__(
             self,
             root_dir: str,
+            hdf5_mode: Optional[str] = None,
+            hdf5_path: Optional[str] = "images.hdf5",
             image_mode: str = 'RGB',
             image_scale: Optional[float] = None,
             image_size: Optional[Union[int, tuple[int, int]]] = None,
@@ -40,6 +43,11 @@ class Scenes8Dataset(_ClassificationBaseImage):
         ----------
         root_dir : str
             Path to the root directory of the dataset.
+        hdf5_mode : str, optional
+            If "stream", load images from an HDF5 file on-the-fly.
+            If "preload", preload all images from the HDF5 file into memory. Default is None (load from files).
+        hdf5_path : str, optional
+            Path to the HDF5 file within the root directory. Default is "images.hdf5".
         image_mode : str, optional
             Mode to read images. Can be 'RGB', 'GRAY', or a cv2.IMREAD_... flag. Default is 'RGB'.
         image_scale : float, optional
@@ -73,6 +81,8 @@ class Scenes8Dataset(_ClassificationBaseImage):
         """
         super().__init__(
             root_dir=root_dir,
+            hdf5_mode=hdf5_mode,
+            hdf5_path=hdf5_path,
             image_mode=image_mode,
             image_scale=image_scale,
             image_size=image_size,
@@ -80,9 +90,13 @@ class Scenes8Dataset(_ClassificationBaseImage):
             interpolation=interpolation
         )
 
-        self.images_dir = os.path.join(self.root_dir, 'images')
-        if not os.path.exists(self.images_dir):
-            raise FileNotFoundError(f"Directory {self.images_dir} does not exist.")
+        if hdf5_mode:
+            self.images_dir = ""
+
+        else:
+            self.images_dir = os.path.join(self.root_dir, 'images')
+            if not os.path.exists(self.images_dir):
+                raise FileNotFoundError(f"Directory {self.images_dir} does not exist.")
 
         self.filenames = [f for f in os.listdir(self.images_dir) if f.endswith('.jpg')]
         self.labels = [f.split("_")[0] for f in self.filenames]
