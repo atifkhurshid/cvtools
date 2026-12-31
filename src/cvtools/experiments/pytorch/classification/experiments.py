@@ -4,8 +4,8 @@ Script for running experiments.
 
 # Author: Atif Khurshid
 # Created: 2026-05-17
-# Modified: 2026-12-01
-# Version: 1.5
+# Modified: 2026-12-31
+# Version: 1.6
 # Changelog:
 #     - 2026-05-17: Initial version.
 #     - 2026-05-19: Added print statements.
@@ -14,6 +14,7 @@ Script for running experiments.
 #     - 2026-05-26: Added error handling.
 #     - 2026-10-28: Updated to use new dataset and model config classes.
 #     - 2026-12-01: Added support for per-trial checkpointing.
+#     - 2026-12-31: run_experiment_with_trials now also returns a experiment summary.
 
 from typing import Optional
 from datetime import datetime
@@ -230,7 +231,7 @@ def run_experiment_with_trials(
         trials: int = 5,
         max_confusion_classes: int = 20,
         max_roc_classes: int = 16,
-    ):
+    ) -> pd.DataFrame:
     """
     Run an experiment multiple times with different random seeds.
 
@@ -250,6 +251,11 @@ def run_experiment_with_trials(
         Maximum number of classes to include in the confusion matrix.
     max_roc_classes : int, optional
         Maximum number of classes to include in the ROC curve.
+    
+    Returns
+    -------
+    pd.DataFrame
+        Summary of evaluation metrics for each trial, including mean and standard deviation.
     """
     if wandb_config is not None:
         wandb_config["group"] = wandb_config.get(
@@ -290,10 +296,13 @@ def run_experiment_with_trials(
     df.loc["mean"] = df.mean()
     df.loc["std"] = df.std()
 
-    print("\nTrial Summary:\n")
+    trial_summary = {}
     for metric in df.columns:
-        print(f"\t{metric}: ", end="")
-        print(f"{df.loc['mean', metric]:.4f} ± {df.loc['std', metric]:.4f}")
+        trial_summary[metric] = f"{df.loc['mean', metric]:.4f} ± {df.loc['std', metric]:.4f}"
+
+    print("\nTrial Summary:")
+    for metric, value in trial_summary.items():
+        print(f"\t{metric}: {value}")
     print()
 
     if wandb_config is not None:
@@ -316,6 +325,8 @@ def run_experiment_with_trials(
 
         print("Finishing Weights & Biases run...")
         run.finish()
+
+    return trial_summary
 
 
 def _del(obj):
