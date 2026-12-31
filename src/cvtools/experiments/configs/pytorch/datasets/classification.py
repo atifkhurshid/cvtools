@@ -215,6 +215,8 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         ):
             train_labels = train_labels.flatten().tolist()
 
+        train_samples_applied = False
+
         if len(self.testset_kwargs) > 0:
             dataset_test = self.dataset_class(
                 **self.dataset_kwargs,
@@ -225,10 +227,12 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
                 dataset_train,
                 train_labels,
                 test_size = self.test_size,
+                train_samples_per_class = self.train_samples_per_class,
                 random_state = self.random_state,
                 multilabel = self.class_mode == "multilabel",
             )
             train_labels = np.array(train_labels)[dataset_train.indices]
+            train_samples_applied = True
         else:
             dataset_test = None
 
@@ -249,9 +253,10 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         else:
             dataset_val = None
 
-        dataset_train = self._subsample_dataset(
-            dataset_train, train_labels, self.train_samples_per_class
-        )
+        if self.train_samples_per_class is not None and not train_samples_applied:
+            dataset_train = self._subsample_dataset(
+                dataset_train, train_labels, self.train_samples_per_class
+            )
 
         image_transforms_train = build_transforms(self.image_transform_specs_train)
         image_transforms_test = build_transforms(self.image_transform_specs_test)
