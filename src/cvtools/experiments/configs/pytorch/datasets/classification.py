@@ -150,15 +150,22 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         self.persistent_workers: bool = False
         self.shuffle_train_dataloader: bool = True
 
-        default_transform_specs = self._get_default_transform_specs()
-        self.image_transform_specs_train: list[TransformSpec] = default_transform_specs[0]
-        self.image_transform_specs_test: list[TransformSpec] = default_transform_specs[1]
-        self.target_transform_specs: list[TransformSpec] = default_transform_specs[2]
+        self.image_transform_specs_train: list[TransformSpec] = None
+        self.image_transform_specs_test: list[TransformSpec] = None
+        self.target_transform_specs: list[TransformSpec] = None
 
         if type(self) is PyTorchClassificationDatasetConfig:
             # Only run if this is the instantiated class,
             # and not a parent class being inherited from.
             self._update_from_kwargs(**kwargs)
+
+        default_transform_specs = self._get_default_transform_specs()
+        if self.image_transform_specs_train is None:
+            self.image_transform_specs_train = default_transform_specs[0]
+        if self.image_transform_specs_test is None:
+            self.image_transform_specs_test = default_transform_specs[1]
+        if self.target_transform_specs is None:
+            self.target_transform_specs = default_transform_specs[2]
 
         self.classes: list
         self.n_classes: int
