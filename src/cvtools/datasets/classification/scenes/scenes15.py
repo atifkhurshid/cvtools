@@ -14,6 +14,8 @@ Link: https://ieeexplore.ieee.org/document/1641019
 #     - 2026-03-27: Refactored code to match updated base class.
 #     - 2026-12-30: Added support for HDF5 data.
 
+import os
+
 from pathlib import Path
 from typing import Optional, Union
 
@@ -90,6 +92,8 @@ class Scenes15Dataset(_ClassificationBaseImageHDF5):
         )
 
         self.images_dir = Path(self.root_dir) / "images"
+        if not os.path.exists(self.images_dir):
+            raise FileNotFoundError(f"Directory {self.images_dir} does not exist.")
 
         self.classes = [x.name for x in self.images_dir.iterdir() if not x.is_file()]
 
@@ -101,6 +105,8 @@ class Scenes15Dataset(_ClassificationBaseImageHDF5):
             labels = [c] * len(filenames)
             self.filenames.extend(filenames)
             self.labels.extend(labels)
+
+        self.images_dir = str(self.images_dir)
 
         if hdf5_mode:
             self.images_dir = ""
@@ -124,6 +130,6 @@ class Scenes15Dataset(_ClassificationBaseImageHDF5):
 
         """
         label = self.labels[index]
-        image_path = str(self.images_dir / label / self.filenames[index])
+        image_path = os.path.join(self.images_dir, label, self.filenames[index])
 
         return image_path, label

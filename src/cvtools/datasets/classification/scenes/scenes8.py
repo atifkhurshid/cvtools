@@ -90,17 +90,16 @@ class Scenes8Dataset(_ClassificationBaseImageHDF5):
             interpolation=interpolation
         )
 
-        if hdf5_mode:
-            self.images_dir = ""
-
-        else:
-            self.images_dir = os.path.join(self.root_dir, 'images')
-            if not os.path.exists(self.images_dir):
-                raise FileNotFoundError(f"Directory {self.images_dir} does not exist.")
+        self.images_dir = os.path.join(self.root_dir, 'images')
+        if not os.path.exists(self.images_dir):
+            raise FileNotFoundError(f"Directory {self.images_dir} does not exist.")
 
         self.filenames = [f for f in os.listdir(self.images_dir) if f.endswith('.jpg')]
         self.labels = [f.split("_")[0] for f in self.filenames]
         self.classes = sorted(list(set(self.labels)))
+
+        if hdf5_mode:
+            self.images_dir = ""
 
         self._initialize()
 
