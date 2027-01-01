@@ -81,3 +81,7 @@ class _ClassificationBaseImage(_ClassificationBase):
         image = imread(path, mode=self.image_mode)
         
         return image
+
+
+    def __del__(self):
+        pass

@@ -145,8 +145,7 @@ class _ClassificationBaseHDF5(_ClassificationBase):
         """
         Closes the HDF5 file if it was opened in hdf5_mode when the dataset object is deleted.
         """
-        images_file = getattr(self, "images_file", None)
+        if self.hdf5_mode == "stream" and self.images_file is not None:
 
-        if getattr(self, "hdf5_mode", None) == "stream" and images_file is not None:
-            images_file.close()
+            self.images_file.close()
             self.images_file = None
