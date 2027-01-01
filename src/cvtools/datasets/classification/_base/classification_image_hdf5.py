@@ -58,7 +58,7 @@ class _ClassificationBaseImageHDF5(_ClassificationBaseImage, _ClassificationBase
             Default is None.
         """
 
-        if hdf5_mode:
+        if hdf5_mode is not None:
 
             self._parent_class = _ClassificationBaseHDF5
 
