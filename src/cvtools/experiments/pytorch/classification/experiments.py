@@ -4,7 +4,7 @@ Script for running experiments.
 
 # Author: Atif Khurshid
 # Created: 2026-05-17
-# Modified: 2026-12-31
+# Modified: 2027-01-01
 # Version: 1.6
 # Changelog:
 #     - 2026-05-17: Initial version.
@@ -15,6 +15,7 @@ Script for running experiments.
 #     - 2026-10-28: Updated to use new dataset and model config classes.
 #     - 2026-12-01: Added support for per-trial checkpointing.
 #     - 2026-12-31: run_experiment_with_trials now also returns a experiment summary.
+#     - 2027-01-01: Added option to disable class weights in loss function.
 
 from typing import Optional
 from datetime import datetime
@@ -39,6 +40,7 @@ def run_experiment(
         dataset_config: PyTorchClassificationDatasetConfig,
         model_config: PyTorchClassificationModelConfig,
         wandb_config: Optional[dict] = None,
+        use_class_weights: bool = True,
         max_confusion_classes: int = 20,
         max_roc_classes: int = 16,
     ) -> dict:
@@ -55,6 +57,8 @@ def run_experiment(
         Configuration for the model.
     wandb_config : dict, optional
         Configuration for Weights & Biases logging. If None, logging is disabled.
+    use_class_weights : bool, optional
+        Whether to use class weights in the loss function.
     max_confusion_classes : int, optional
         Maximum number of classes to log confusion matrix for. If the number of classes exceeds this,
         the confusion matrix will not be logged to Weights & Biases.
@@ -71,7 +75,9 @@ def run_experiment(
 
         model_config.n_classes = dataset_config.n_classes
         model_config.model_kwargs["n_classes"] = dataset_config.n_classes
-        model_config.class_weights = dataset_config.class_weights
+
+        if use_class_weights:
+            model_config.class_weights = dataset_config.class_weights
 
         print("Preparing model...", end="", flush=True)
         model = model_config.prepare_model()
@@ -229,6 +235,7 @@ def run_experiment_with_trials(
         model_config: PyTorchClassificationModelConfig,
         wandb_config: Optional[dict] = None,
         trials: int = 5,
+        use_class_weights: bool = True,
         max_confusion_classes: int = 20,
         max_roc_classes: int = 16,
     ) -> pd.DataFrame:
@@ -247,6 +254,8 @@ def run_experiment_with_trials(
         Configuration for Weights & Biases logging. If None, logging is disabled.
     trials : int, optional
         Number of trials to run. Each trial will use a different random seed.
+    use_class_weights : bool, optional
+        Whether to use class weights in the loss function.
     max_confusion_classes : int, optional
         Maximum number of classes to include in the confusion matrix.
     max_roc_classes : int, optional
@@ -282,6 +291,7 @@ def run_experiment_with_trials(
             dataset_config = dataset_config,
             model_config = model_config,
             wandb_config = wandb_config,
+            use_class_weights = use_class_weights,
             max_confusion_classes = max_confusion_classes,
             max_roc_classes = max_roc_classes,
         )
