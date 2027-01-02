@@ -4,8 +4,8 @@ Script for running experiments.
 
 # Author: Atif Khurshid
 # Created: 2026-05-17
-# Modified: 2027-01-01
-# Version: 1.6
+# Modified: 2027-01-02
+# Version: 1.7
 # Changelog:
 #     - 2026-05-17: Initial version.
 #     - 2026-05-19: Added print statements.
@@ -16,9 +16,12 @@ Script for running experiments.
 #     - 2026-12-01: Added support for per-trial checkpointing.
 #     - 2026-12-31: run_experiment_with_trials now also returns a experiment summary.
 #     - 2027-01-01: Added option to disable class weights in loss function.
+#     - 2027-01-01: Started printing model and dataset configs for each experiment.
+#     - 2027-01-02: Added support for per-trial dataset and model configs.
 
-from typing import Optional
+from typing import Optional, Union
 from datetime import datetime
+from pprint import pprint
 
 import os
 import gc
@@ -73,11 +76,17 @@ def run_experiment(
         dataloader_train, dataloader_val, dataloader_test = dataset_config.load_data()
         print("Done")
 
+        print("Dataset Config:")
+        pprint(dataset_config)
+
         model_config.n_classes = dataset_config.n_classes
         model_config.model_kwargs["n_classes"] = dataset_config.n_classes
 
         if use_class_weights:
             model_config.class_weights = dataset_config.class_weights
+
+        print("Model Config:")
+        pprint(model_config)
 
         print("Preparing model...", end="", flush=True)
         model = model_config.prepare_model()
@@ -231,8 +240,8 @@ def run_experiment(
 
 def run_experiment_with_trials(
         name: str,
-        dataset_config: PyTorchClassificationDatasetConfig,
-        model_config: PyTorchClassificationModelConfig,
+        dataset_configs: Union[PyTorchClassificationDatasetConfig, list],
+        model_configs: Union[PyTorchClassificationModelConfig, list],
         wandb_config: Optional[dict] = None,
         trials: int = 5,
         use_class_weights: bool = True,
@@ -246,9 +255,9 @@ def run_experiment_with_trials(
     ----------
     name : str
         Name of the experiment.
-    dataset_config : PyTorchClassificationDatasetConfig
+    dataset_configs : Union[PyTorchClassificationDatasetConfig, list]
         Configuration for the dataset.
-    model_config : PyTorchClassificationModelConfig
+    model_configs : Union[PyTorchClassificationModelConfig, list]
         Configuration for the model.
     wandb_config : dict, optional
         Configuration for Weights & Biases logging. If None, logging is disabled.
@@ -266,24 +275,34 @@ def run_experiment_with_trials(
     pd.DataFrame
         Summary of evaluation metrics for each trial, including mean and standard deviation.
     """
+    if isinstance(dataset_configs, PyTorchClassificationDatasetConfig):
+        dataset_configs = [dataset_configs] * trials
+    elif isinstance(dataset_configs, list) and len(dataset_configs) != trials:
+        raise ValueError(f"Length of dataset_configs list ({len(dataset_configs)}) must match number of trials ({trials}).")
+
+    if isinstance(model_configs, PyTorchClassificationModelConfig):
+        model_configs = [model_configs] * trials
+    elif isinstance(model_configs, list) and len(model_configs) != trials:
+        raise ValueError(f"Length of model_configs list ({len(model_configs)}) must match number of trials ({trials}).")
+
     if wandb_config is not None:
         wandb_config["group"] = wandb_config.get(
             "group",    # Use existing group if provided
             name + "-" + datetime.now().strftime("%Y%m%d%H%M"), # Else group by experiment name
         )
 
-    if model_config.checkpoint_dir is not None:
-        original_checkpoint_dir = model_config.checkpoint_dir
-    else:
-        original_checkpoint_dir = None
-
     trial_summaries = []
     for trial in range(trials):
+
         trial_name = f"{name}-trial{trial+1}"
         print(f"Running trial {trial+1}/{trials}...\n")
 
-        if original_checkpoint_dir is not None:
-            model_config.checkpoint_dir = os.path.join(original_checkpoint_dir, f"trial{trial+1}")
+        dataset_config = dataset_configs[trial]
+        model_config = model_configs[trial]
+
+        if model_config.checkpoint_dir is not None:
+            original_checkpoint_dir = model_config.checkpoint_dir
+            model_config.checkpoint_dir = model_config.checkpoint_dir + f"_trial{trial+1}"
             os.makedirs(model_config.checkpoint_dir, exist_ok=True)
 
         summary = run_experiment(
@@ -298,9 +317,9 @@ def run_experiment_with_trials(
 
         trial_summaries.append(summary)
 
-    if original_checkpoint_dir is not None:
-        model_config.checkpoint_dir = original_checkpoint_dir
-    
+        if model_config.checkpoint_dir is not None:
+            model_config.checkpoint_dir = original_checkpoint_dir
+        
     df = pd.DataFrame(trial_summaries)
     df = df.rename_axis("Trial")
     df.loc["mean"] = df.mean()
