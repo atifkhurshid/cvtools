@@ -4,14 +4,17 @@ PyTorch Classification Dataset Configuration Class.
 
 # Author: Atif Khurshid
 # Created: 2026-05-08
-# Modified: 2026-12-03
-# Version: 1.4
+# Modified: 2027-01-02
+# Version: 1.5
 # Changelog:
 #     - 2026-05-08: Initial version.
 #     - 2026-05-15: Refactored according to updated base class.
 #     - 2026-05-15: Removed datasets from configuration.
 #     - 2026-05-19: Allowed for optional validation and test datasets.
 #     - 2026-12-03: Added support for subsampling trainsets to a specified number of samples per class.
+#     - 2027-01-02: Refactored label extraction logic into seperate function.
+#     - 2027-01-02: Added validation_source attribute to control whether validation data is split from training or test data.
+#     - 2028-01-02: Added validation_mode attribute to control overlap between training/testing and validation datasets.
 
 from typing import Optional, Union
 
@@ -102,6 +105,10 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
             This is used only if `valset_kwargs` is empty, meaning no explicit validation dataset is provided.
         train_samples_per_class: Optional[int]
             The number of samples per class to use for training. If None, all available samples are used.
+        validation_source: str
+            The source of validation data. Options are "train" (split from training data) or "test" (split from test data).
+        allow_validation_overlap: bool
+            Whether to allow overlap between training/testing and validation datasets.
         random_state: int
             Random seed for reproducibility when splitting datasets.
         batch_size: int
@@ -143,6 +150,8 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
         self.test_size: float = 0.2
         self.val_size: float = 0.1
         self.train_samples_per_class: Optional[int] = None
+        self.validation_source: str = "train"
+        self.allow_validation_overlap: bool = False
 
         self.batch_size: int = 64
         self.num_workers: int = 4
@@ -199,30 +208,20 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
             **self.trainset_kwargs,
         )
 
-        if hasattr(dataset_train, "labels"):
-            train_labels = dataset_train.labels
-        elif hasattr(dataset_train, "targets"):
-            train_labels = dataset_train.targets
-        elif hasattr(dataset_train, "_samples"):
-            train_labels = np.array([y for _, y in dataset_train._samples])
-        else:
-            train_labels = np.array([y for _, y in dataset_train])
-
-        if (
-            isinstance(train_labels, np.ndarray) and
-            train_labels.ndim > 1 and
-            not self.class_mode == "multilabel"
-        ):
-            train_labels = train_labels.flatten().tolist()
+        train_labels = self._extract_labels(dataset_train)
 
         train_samples_applied = False
 
         if len(self.testset_kwargs) > 0:
+
             dataset_test = self.dataset_class(
                 **self.dataset_kwargs,
                 **self.testset_kwargs,
             )
+            test_labels = self._extract_labels(dataset_test)
+
         elif self.test_size > 0.0:
+
             dataset_train, dataset_test = dataset_train_test_split(
                 dataset_train,
                 train_labels,
@@ -232,7 +231,9 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
                 multilabel = self.class_mode == "multilabel",
             )
             train_labels = np.array(train_labels)[dataset_train.indices]
+            test_labels = np.array(train_labels)[dataset_test.indices]
             train_samples_applied = True
+
         else:
             dataset_test = None
 
@@ -241,15 +242,35 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
                 **self.dataset_kwargs,
                 **self.valset_kwargs,
             )
+
         elif self.val_size > 0.0:
-            dataset_train, dataset_val = dataset_train_test_split(
-                dataset_train,
-                train_labels,
-                test_size = self.val_size,
-                random_state = self.random_state,
-                multilabel = self.class_mode == "multilabel",
-            )
-            train_labels = np.array(train_labels)[dataset_train.indices]
+
+            if self.validation_source == "train":
+                dataset_train_new, dataset_val = dataset_train_test_split(
+                    dataset_train,
+                    train_labels,
+                    test_size = self.val_size,
+                    random_state = self.random_state,
+                    multilabel = self.class_mode == "multilabel",
+                )
+                if not self.allow_validation_overlap:
+                    dataset_train = dataset_train_new
+                    train_labels = np.array(train_labels)[dataset_train.indices]
+
+            elif self.validation_source == "test":
+                if dataset_test is None:
+                    raise ValueError("Cannot split validation from test data because no test dataset is provided.")
+                dataset_test_new, dataset_val = dataset_train_test_split(
+                    dataset_test,
+                    test_labels,
+                    test_size = self.val_size,
+                    random_state = self.random_state,
+                    multilabel = self.class_mode == "multilabel",
+                )
+                if not self.allow_validation_overlap:
+                    dataset_test = dataset_test_new
+                    test_labels = np.array(test_labels)[dataset_test.indices]
+            
         else:
             dataset_val = None
 
@@ -527,3 +548,39 @@ class PyTorchClassificationDatasetConfig(ConfigBase):
             )
 
         return dataset
+
+
+    def _extract_labels(
+            self,
+            dataset: Dataset
+        ) -> Union[list, np.ndarray]:
+        """
+        Extract labels from the dataset.
+
+        Parameters
+        ----------
+        dataset: Dataset
+            The dataset from which to extract labels.
+
+        Returns
+        -------
+        labels: Union[list, np.ndarray]
+            The extracted labels as a list or numpy array.
+        """
+        if hasattr(dataset, "labels"):
+            labels = dataset.labels
+        elif hasattr(dataset, "targets"):
+            labels = dataset.targets
+        elif hasattr(dataset, "_samples"):
+            labels = np.array([y for _, y in dataset._samples])
+        else:
+            labels = np.array([y for _, y in dataset])
+
+        if (
+            isinstance(labels, np.ndarray) and
+            labels.ndim > 1 and
+            not self.class_mode == "multilabel"
+        ):
+            labels = labels.flatten().tolist()
+
+        return labels
